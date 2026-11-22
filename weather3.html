@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Skyline Weather</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@200;700&display=swap" rel="stylesheet">
+<style>
+@property --c1{syntax:'<color>';inherits:true;initial-value:#16212f}
+@property --c2{syntax:'<color>';inherits:true;initial-value:#3b4f6b}
+*{box-sizing:border-box;margin:0}
+html,body{min-height:100%}
+body{
+  --c1:#16212f;--c2:#3b4f6b;--ac:#dfe9f5;--mx:0;--my:0;
+  background:radial-gradient(120% 90% at 70% 10%,var(--c2),var(--c1));
+  transition:--c1 1.4s,--c2 1.4s;color:#fff;overflow-x:hidden;
+  font-family:Unbounded,system-ui,sans-serif;
+}
+body::after{ /* film grain */
+  content:"";position:fixed;inset:0;pointer-events:none;z-index:5;opacity:.12;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+canvas{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#cur{position:fixed;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;border:2px solid var(--ac);border-radius:50%;
+  pointer-events:none;z-index:9;mix-blend-mode:difference;transition:width .2s,height .2s,margin .2s,background .2s}
+#cur.big{width:70px;height:70px;margin:-35px 0 0 -35px;background:rgba(255,255,255,.25)}
+@media (hover:hover){body,button,input{cursor:none}}
+@media (hover:none){#cur{display:none}}
+
+.ui{position:relative;z-index:2;min-height:100vh;display:grid;grid-template-rows:auto auto 1fr auto;padding:26px clamp(18px,4vw,56px) 0}
+form{display:flex;align-items:flex-end;gap:14px;max-width:760px}
+input{flex:1;min-width:0;background:none;border:0;border-bottom:2px solid var(--ac);color:#fff;
+  font:200 clamp(1.5rem,4.5vw,2.8rem)/1.3 Unbounded,system-ui,sans-serif;padding:6px 0;outline:none;transition:border-color .6s}
+input::placeholder{color:rgba(255,255,255,.45)}
+input:focus-visible{box-shadow:0 8px 0 -6px var(--ac)}
+button{font-family:inherit;color:inherit;background:none;border:0}
+.go{width:68px;height:68px;border-radius:50%;background:var(--ac);color:#111;font-weight:700;font-size:.9rem;transition:transform .2s}
+.go:hover{transform:scale(1.12) rotate(-8deg)}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.chip{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.35);font-size:.72rem;font-weight:200;transition:background .2s,transform .2s}
+.chip:hover{background:rgba(255,255,255,.22);transform:translateY(-3px)}
+.chip.p{border-style:dashed}
+
+.hero{position:relative;display:flex;flex-direction:column;justify-content:center;min-height:360px}
+#bgcity{position:absolute;left:-1vw;top:50%;font-size:clamp(5rem,23vw,19rem);font-weight:700;line-height:.8;white-space:nowrap;
+  color:transparent;-webkit-text-stroke:2px var(--ac);opacity:.28;pointer-events:none;
+  transform:translate(calc(var(--mx)*-34px),calc(-50% + var(--my)*-22px));transition:opacity .6s}
+.tempwrap{position:relative;display:flex;align-items:flex-start;transform:translate(calc(var(--mx)*16px),calc(var(--my)*10px))}
+#temp{font-size:clamp(7rem,28vw,22rem);font-weight:700;line-height:.95;letter-spacing:-.06em;
+  background:linear-gradient(180deg,#fff 30%,var(--ac));-webkit-background-clip:text;background-clip:text;color:transparent}
+#unit{margin-top:clamp(1rem,4vw,3.5rem);margin-left:6px;padding:10px 16px;border-radius:999px;border:2px solid var(--ac);font-weight:700;font-size:clamp(.9rem,2vw,1.4rem);transition:background .2s,color .2s}
+#unit:hover{background:var(--ac);color:#111}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:16px;font-weight:200;font-size:clamp(1.1rem,2.6vw,1.8rem);position:relative}
+#icon{font-size:2.4em;display:inline-block;animation:bob 3.5s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-10px) rotate(8deg) scale(1.08)}}
+.pill{padding:6px 16px;border-radius:999px;background:rgba(255,255,255,.16);font-size:.7em}
+.fc{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:12px;width:200px}
+.day{padding:14px 18px;border-radius:20px;background:rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,.22);transition:transform .25s,background .25s;font-size:.8rem}
+.day:nth-child(odd){transform:rotate(2deg)}.day:nth-child(even){transform:rotate(-2deg) translateX(-18px)}
+.day:hover{transform:rotate(0) scale(1.08);background:rgba(255,255,255,.25)}
+.day b{display:block;font-weight:700;font-size:1.5em}
+.day span{font-weight:200;opacity:.9}
+@media (max-width:900px){.fc{position:static;transform:none;flex-direction:row;width:auto;margin-top:22px}.day{flex:1;transform:none!important;padding:10px}}
+
+.tick{overflow:hidden;white-space:nowrap;border-top:1px solid rgba(255,255,255,.3);margin:0 calc(-1*clamp(18px,4vw,56px));padding:14px 0;font-weight:200;font-size:1.1rem}
+.track{display:inline-block;animation:mq 28s linear infinite}
+@keyframes mq{to{transform:translateX(-50%)}}
+
+body.storm #temp{animation:glitch 3s steps(1) infinite}
+@keyframes glitch{0%,92%,100%{filter:none;transform:none}93%{filter:drop-shadow(-6px 0 #f0f) drop-shadow(6px 0 #0ff);transform:translateX(4px)}
+  95%{filter:drop-shadow(6px 0 #f0f) drop-shadow(-6px 0 #0ff);transform:translateX(-5px) skewX(6deg)}97%{filter:none;transform:skewX(-4deg)}}
+#flash{position:fixed;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:4}
+.spin #temp{animation:pulse .8s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas><div id="flash"></div><div id="cur"></div>
+
+<div class="ui">
+  <form id="form">
+    <input id="weatherInp" placeholder="Which city?" autocomplete="off" aria-label="City">
+    <button class="go" type="submit" aria-label="Show weather">Go</button>
+  </form>
+  <div class="chips" id="chips"></div>
+
+  <section class="hero">
+    <div id="bgcity" aria-hidden="true">SKY</div>
+    <div class="tempwrap"><span id="temp">--</span><button id="unit" type="button">°C</button></div>
+    <div class="meta"><span id="icon">🌤️</span><span id="desc">Search a city, or tap a preview</span><span class="pill" id="wind" hidden></span></div>
+    <div class="fc" id="fc"></div>
+  </section>
+
+  <div class="tick"><div class="track" id="track"></div></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SCENES = {
+  sun:  {c1:'#ff6a3d', c2:'#ffb347', ac:'#ffe066', icon:'☀️'},
+  night:{c1:'#05061a', c2:'#26276b', ac:'#9bb4ff', icon:'🌙'},
+  cloud:{c1:'#2f3d52', c2:'#8a9bb0', ac:'#e6eefa', icon:'☁️'},
+  rain: {c1:'#0c1624', c2:'#2c4a6e', ac:'#7fd1ff', icon:'🌧️'},
+  storm:{c1:'#07050f', c2:'#3a2a63', ac:'#c58cff', icon:'⛈️'},
+  snow: {c1:'#4c6389', c2:'#cfe0f5', ac:'#ffffff', icon:'❄️'}
+};
+const sceneFor = d => {
+  d = (d || '').toLowerCase();
+  if (/thunder|storm/.test(d)) return 'storm';
+  if (/snow|sleet|ice|blizzard/.test(d)) return 'snow';
+  if (/rain|drizzle|shower/.test(d)) return 'rain';
+  if (/night/.test(d)) return 'night';
+  if (/cloud|overcast|mist|fog|haze/.test(d)) return 'cloud';
+  return 'sun';
+};
+let scene = 'rain', unitF = false, last = null, recent = [];
+try { recent = JSON.parse(localStorage.getItem('recent') || '[]'); } catch (e) {}
+const mouse = {x: .5, y: .5};
+
+/* ---------- canvas ---------- */
+const cv = $('sky'), ctx = cv.getContext('2d');
+let W, H, parts = [], splashes = [], bursts = [], bolts = [], stars = [], shoot = null, t = 0;
+function resize(){ W = cv.width = innerWidth; H = cv.height = innerHeight; build(); }
+addEventListener('resize', resize);
+
+function build(){
+  parts = []; stars = []; splashes = [];
+  const n = {rain: 240, storm: 380, snow: 160}[scene] || 0;
+  for (let i = 0; i < n; i++) parts.push({x: Math.random() * W, y: Math.random() * H, v: scene === 'snow' ? .6 + Math.random() * 1.8 : 13 + Math.random() * 12, r: 1 + Math.random() * 3, o: Math.random()});
+  if (scene === 'night') for (let i = 0; i < 190; i++) stars.push({x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + .2, o: Math.random()});
+}
+
+function mkBolt(x, y, ang, len, segs, depth){
+  let px = x, py = y;
+  for (let i = 0; i < len; i++){
+    const nx = px + Math.sin(ang) * 18 + (Math.random() - .5) * 28, ny = py + Math.cos(ang) * 18 + Math.random() * 10;
+    segs.push([px, py, nx, ny, depth]); px = nx; py = ny;
+    if (depth < 2 && Math.random() < .09) mkBolt(px, py, ang + (Math.random() - .5) * 1.5, Math.floor(len * .4), segs, depth + 1);
+    if (py > H) break;
+  }
+}
+function lightning(x){
+  const segs = []; mkBolt(x ?? Math.random() * W, 0, (Math.random() - .5) * .3, Math.ceil(H / 16) + 8, segs, 0);
+  bolts.push({segs, life: 1});
+  const f = $('flash'); f.style.transition = 'none'; f.style.opacity = .7;
+  setTimeout(() => { f.style.transition = 'opacity .6s'; f.style.opacity = 0; }, 60);
+}
+function burst(x, y){
+  for (let i = 0; i < 28; i++){ const a = Math.random() * 6.3, s = 2 + Math.random() * 7; bursts.push({x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1}); }
+}
+const ac = () => getComputedStyle(document.body).getPropertyValue('--ac').trim() || '#fff';
+
+function frame(){
+  t += .016; ctx.clearRect(0, 0, W, H);
+  const wind = (mouse.x - .5) * 16, col = ac();
+
+  if (scene === 'sun'){
+    const cx = W * (.2 + mouse.x * .6), cy = H * (.12 + mouse.y * .3), R = Math.max(W, H);
+    let g = ctx.createRadialGradient(cx, cy, 6, cx, cy, R * .55);
+    g.addColorStop(0, 'rgba(255,250,200,1)'); g.addColorStop(.1, 'rgba(255,220,110,.65)'); g.addColorStop(1, 'rgba(255,200,80,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.translate(cx, cy); ctx.rotate(t * .12);
+    for (let i = 0; i < 18; i++){ ctx.rotate(Math.PI / 9); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(R, -34); ctx.lineTo(R, 34); ctx.fill(); }
+    ctx.restore();
+    [[.35, 24], [.6, 50], [.9, 18], [1.3, 70]].forEach(([k, r], i) => {   // lens flare
+      const fx = cx + (W / 2 - cx) * k * 1.6, fy = cy + (H / 2 - cy) * k * 1.6;
+      ctx.fillStyle = `hsla(${40 + i * 40},100%,70%,.13)`; ctx.beginPath(); ctx.arc(fx, fy, r, 0, 6.3); ctx.fill();
+    });
+  }
+
+  if (scene === 'night'){
+    for (const s of stars){ ctx.fillStyle = `rgba(255,255,255,${.35 + .65 * Math.abs(Math.sin(t * 1.6 + s.o * 9))})`; ctx.beginPath(); ctx.arc(s.x - mouse.x * s.r * 12, s.y, s.r, 0, 6.3); ctx.fill(); }
+    const mx = W * .78 - mouse.x * 50, my = H * .22 - mouse.y * 24;
+    const g = ctx.createRadialGradient(mx, my, 20, mx, my, 220); g.addColorStop(0, 'rgba(180,200,255,.6)'); g.addColorStop(1, 'rgba(180,200,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(mx - 230, my - 230, 460, 460);
+    ctx.fillStyle = '#f1f4ff'; ctx.beginPath(); ctx.arc(mx, my, 52, 0, 6.3); ctx.fill();
+    ctx.fillStyle = 'rgba(150,165,210,.35)'; [[-14, -8, 12], [16, 12, 9], [-6, 22, 6]].forEach(([a, b, r]) => { ctx.beginPath(); ctx.arc(mx + a, my + b, r, 0, 6.3); ctx.fill(); });
+    if (!shoot && Math.random() < .006) shoot = {x: Math.random() * W * .8, y: Math.random() * H * .3, l: 1};
+    if (shoot){ ctx.strokeStyle = `rgba(255,255,255,${shoot.l})`; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(shoot.x, shoot.y); ctx.lineTo(shoot.x - 90, shoot.y - 40); ctx.stroke();
+      shoot.x += 18; shoot.y += 8; shoot.l -= .03; if (shoot.l <= 0) shoot = null; }
+  }
+
+  if (scene === 'cloud' || scene === 'rain' || scene === 'storm'){
+    const a = scene === 'cloud' ? .22 : .16;
+    for (let i = 0; i < 8; i++){
+      const x = ((i * 250 + t * 16 * (1 + i % 3) + mouse.x * 80) % (W + 560)) - 280, y = 50 + (i % 4) * 55 + mouse.y * 36;
+      const g = ctx.createRadialGradient(x, y, 10, x, y, 210); g.addColorStop(0, `rgba(255,255,255,${a})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - 220, y - 220, 440, 440);
+    }
+  }
+
+  if (scene === 'rain' || scene === 'storm'){
+    ctx.strokeStyle = 'rgba(190,225,255,.55)'; ctx.lineWidth = 1.3; ctx.beginPath();
+    for (const p of parts){
+      ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + wind * 1.3, p.y + 17); p.y += p.v; p.x += wind;
+      if (p.y > H - 6){ if (Math.random() < .35) splashes.push({x: p.x, y: H - 4, r: 1, l: 1}); p.y = -20; p.x = Math.random() * W; }
+      if (p.x > W) p.x = 0; if (p.x < 0) p.x = W;
+    }
+    ctx.stroke();
+    ctx.lineWidth = 1.2;
+    splashes = splashes.filter(s => s.l > 0);
+    for (const s of splashes){ ctx.strokeStyle = `rgba(190,225,255,${s.l * .7})`; ctx.beginPath(); ctx.ellipse(s.x, s.y, s.r, s.r * .3, 0, 0, 6.3); ctx.stroke(); s.r += 1.1; s.l -= .05; }
+    if (scene === 'storm' && Math.random() < .006) lightning();
+  }
+
+  if (scene === 'snow'){
+    ctx.fillStyle = 'rgba(255,255,255,.92)';
+    for (const p of parts){ ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.3); ctx.fill();
+      p.y += p.v; p.x += Math.sin(t + p.o * 9) * .7 + wind * .18; if (p.y > H){ p.y = -10; p.x = Math.random() * W; } if (p.x > W) p.x = 0; if (p.x < 0) p.x = W; }
+  }
+
+  bolts = bolts.filter(b => b.life > 0);
+  ctx.shadowBlur = 24; ctx.shadowColor = '#c58cff';
+  for (const b of bolts){ for (const [x1, y1, x2, y2, d] of b.segs){ ctx.strokeStyle = `rgba(235,225,255,${b.life})`; ctx.lineWidth = d ? 1.5 : 3.5 * b.life + .5; ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); } b.life -= .045; }
+  ctx.shadowBlur = 0;
+
+  bursts = bursts.filter(b => b.life > 0);
+  for (const b of bursts){ ctx.fillStyle = col; ctx.globalAlpha = b.life; ctx.beginPath(); ctx.arc(b.x, b.y, 3 * b.life + 1, 0, 6.3); ctx.fill(); b.x += b.vx; b.y += b.vy; b.vy += .12; b.life -= .025; }
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(frame);
+}
+
+function setScene(s){
+  scene = s; const c = SCENES[s], b = document.body;
+  b.style.setProperty('--c1', c.c1); b.style.setProperty('--c2', c.c2); b.style.setProperty('--ac', c.ac);
+  b.className = s; build();
+}
+
+/* ---------- cursor, parallax, clicks ---------- */
+const cur = $('cur'); let cx = 0, cy = 0, tx = 0, ty = 0;
+addEventListener('mousemove', e => {
+  mouse.x = e.clientX / innerWidth; mouse.y = e.clientY / innerHeight; tx = e.clientX; ty = e.clientY;
+  document.body.style.setProperty('--mx', (mouse.x - .5) * 2); document.body.style.setProperty('--my', (mouse.y - .5) * 2);
+  cur.classList.toggle('big', !!e.target.closest('button,input'));
+});
+(function follow(){ cx += (tx - cx) * .2; cy += (ty - cy) * .2; cur.style.transform = `translate(${cx}px,${cy}px)`; requestAnimationFrame(follow); })();
+addEventListener('click', e => {
+  burst(e.clientX, e.clientY);
+  if (scene === 'storm') lightning(e.clientX);
+  if (scene === 'rain') for (let i = 0; i < 8; i++) splashes.push({x: e.clientX + (Math.random() - .5) * 120, y: H - 4, r: 1, l: 1});
+});
+
+/* ---------- data ---------- */
+const num = s => { const m = String(s || '').match(/-?\d+(\.\d+)?/); return m ? parseFloat(m[0]) : null; };
+const toU = c => Math.round(unitF ? c * 9 / 5 + 32 : c);
+const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+function demoData(city, forced){
+  let h = 0; for (const ch of city) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const kinds = ['Sunny', 'Partly cloudy', 'Light rain', 'Thunderstorm', 'Light snow'];
+  const d = forced || kinds[h % kinds.length], base = /snow/i.test(d) ? -3 : /night/i.test(d) ? 12 : 14 + (h % 18);
+  return {demo: true, temperature: base + ' °C', description: d, wind: (8 + h % 20) + ' km/h',
+    forecast: [1, 2, 3].map(i => ({day: i, temperature: (base + ((h >> i) % 5) - 2) + ' °C', wind: (6 + (h >> i) % 18) + ' km/h'}))};
+}
+async function getWeather(city, forced){
+  if (forced) return demoData(city, forced);
+  try {
+    const r = await fetch(`https://goweather.xyz/v2/weather/${encodeURIComponent(city)}`);
+    const d = await r.json();
+    if (d && d.temperature) return d;
+    throw new Error('empty');
+  } catch (err) { return demoData(city); }
+}
+
+async function showWeather(city, forced){
+  city = city.trim(); if (!city) return;
+  document.body.classList.add('spin');
+  const data = await getWeather(city, forced);
+  document.body.classList.remove('spin');
+  last = {city, data};
+  if (!forced){
+    recent = [city, ...recent.filter(c => c.toLowerCase() !== city.toLowerCase())].slice(0, 4);
+    try { localStorage.setItem('recent', JSON.stringify(recent)); } catch (e) {}
+    renderChips();
+  }
+  setScene(sceneFor(data.description)); render(true);
+}
+
+function countTo(el, to){
+  const from = +el.dataset.v || 0, st = performance.now();
+  (function s(n){ const p = Math.min(1, (n - st) / 1000), e = 1 - Math.pow(1 - p, 4); el.textContent = Math.round(from + (to - from) * e);
+    if (p < 1) requestAnimationFrame(s); else el.dataset.v = to; })(st);
+}
+
+function render(){
+  if (!last) return;
+  const {city, data} = last, c = num(data.temperature);
+  $('bgcity').textContent = city.toUpperCase();
+  if (c == null) $('temp').textContent = '--'; else countTo($('temp'), toU(c));
+  $('unit').textContent = unitF ? '°F' : '°C';
+  $('icon').textContent = SCENES[scene].icon;
+  $('desc').textContent = (data.description || 'No description') + (data.demo ? ' (demo data)' : '');
+  const w = $('wind'); w.hidden = !data.wind; w.textContent = '💨 ' + (data.wind || '');
+
+  const fc = $('fc'); fc.innerHTML = '';
+  (data.forecast || []).slice(0, 3).forEach(f => {
+    const d = new Date(); d.setDate(d.getDate() + (parseInt(f.day) || 1));
+    const row = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), ft = num(f.temperature);
+    row.className = 'day'; b.textContent = WD[d.getDay()] + '  ' + (ft == null ? '--' : toU(ft) + '°'); s.textContent = f.wind || '';
+    row.append(b, s); fc.append(row);
+  });
+
+  const unit = unitF ? 'F' : 'C', one = `${data.description}  ✦  ${c == null ? '--' : toU(c)}°${unit}  ✦  ${city}  ✦  wind ${data.wind || 'n/a'}  ✦  `;
+  const tr = $('track'); tr.textContent = ''; const half = one.repeat(5); tr.textContent = half + half;
+}
+$('unit').onclick = () => { unitF = !unitF; render(); };
+
+/* ---------- chips ---------- */
+function renderChips(){
+  const box = $('chips'); box.innerHTML = '';
+  recent.forEach(c => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = c;
+    b.onclick = () => { $('weatherInp').value = c; showWeather(c); }; box.append(b); });
+  [['☀️ Sun', 'Sunny'], ['🌙 Night', 'Clear night'], ['🌧️ Rain', 'Heavy rain'], ['⛈️ Storm', 'Thunderstorm'], ['❄️ Snow', 'Heavy snow']].forEach(([l, d]) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip p'; b.textContent = l;
+    b.onclick = () => showWeather($('weatherInp').value || last?.city || 'Skyline', d); box.append(b); });
+}
+$('form').addEventListener('submit', e => { e.preventDefault(); showWeather($('weatherInp').value); });
+
+setScene('rain'); resize(); renderChips(); frame();
+$('track').textContent = ('Type a city  ✦  tap a preview  ✦  click the sky  ✦  '.repeat(4)).repeat(2);
+</script>
+</body>
+</html>
