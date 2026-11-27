@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Weather App</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: "Segoe UI", Arial, sans-serif;
+            min-height: 100vh;
+            background: linear-gradient(135deg, #4facfe, #00c6ff, #6a82fb);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .title {
+            color: white;
+            font-size: 36px;
+            margin-bottom: 25px;
+            text-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        }
+
+        .search-box {
+            display: flex;
+            gap: 10px;
+            background: white;
+            padding: 10px;
+            border-radius: 50px;
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        #weatherInp {
+            border: none;
+            outline: none;
+            padding: 10px 15px;
+            font-size: 16px;
+            width: 220px;
+            border-radius: 50px;
+        }
+
+        button {
+            border: none;
+            padding: 10px 22px;
+            font-size: 16px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(135deg, #667eea, #764ba2);
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        button:active {
+            transform: scale(0.97);
+        }
+
+        #divEle {
+            width: 320px;
+            margin-top: 30px;
+            padding: 25px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 20px;
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.25);
+            animation: fadeIn 0.6s ease;
+        }
+
+        /* hides the card when it has no content yet */
+        #divEle:empty {
+            display: none;
+        }
+
+        #divEle h1 {
+            font-size: 24px;
+            color: #333;
+            margin-bottom: 15px;
+            text-transform: capitalize;
+        }
+
+        #divEle h2 {
+            font-size: 40px;
+            color: #764ba2;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">🌤️ Weather App</h1>
+
+    <div class="search-box">
+        <input type="text" name="" id="weatherInp" placeholder="Enter city name">
+        <button onclick="showWeather()">Search</button>
+    </div>
+
+    <div id="divEle"></div>
+
+    <script>
+        function showWeather(){
+            let weatherInp = document.querySelector("#weatherInp").value
+            let api = fetch(`https://goweather.xyz/v2/weather/${weatherInp}`)
+            let resWeather = document.querySelector("#divEle")
+
+            //converting from responce to json
+            api.then((responce)=>{
+                return responce.json()
+            }).then((Data)=>{
+                console.log(`Weather of ${weatherInp}`,Data.temperature)
+                console.log(Data)
+                resWeather.innerHTML = `
+                    <h1>Weather of ${weatherInp}</h1>
+                    <h2>Temperature ${Data.temperature}</h2>
+                `
+            }).catch((err)=>{
+                console.log(err)
+            })
+        }
+    </script>
+</body>
+</html>
