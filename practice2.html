@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Document</title>
+</head>
+<body>
+    <input type="text" name="" id="inpEle">
+    <button onclick="show()">click</button>
+    <div id="divEle"></div>
+    <script>
+        function show(){
+            let inpEle = document.querySelector('#inpEle').value
+            let divEle = document.querySelector('#divEle')
+            let api = fetch(`https://goweather.xyz/v2/weather/${inpEle}`)
+
+            api.then((success)=>{
+                return success.json()
+            }).then((data)=>{
+                console.log(data)
+                divEle.innerHTML = `
+                <h1>wether of ${inpEle}</h1>
+                <h2>${data}</h2>`
+
+            }).catch((err)=>{
+                console.log(err)
+            })
+        }
+    </script>
+</body>
+</html>
